@@ -295,6 +295,8 @@ class App(tk.Tk):
         self.txt_results.pack(fill="both", expand=True)
         self.txt_conv = ScrolledText(self.tab["Convexity"], font=("Consolas", 10))
         self.txt_conv.pack(fill="both", expand=True)
+        self.txt_results.config(state="disabled")   # read-only (no editing by mistake)
+        self.txt_conv.config(state="disabled")
 
     def show_fig(self, tab, fig):
         for child in self.tab[tab].winfo_children():
@@ -319,9 +321,18 @@ class App(tk.Tk):
             tickers = [t for t in self.v_tickers.get().split(",") if t.strip()]
             if len(tickers) < 2:
                 raise ValueError("Enter at least 2 tickers.")
-            self.prices, self.source = load_prices(tickers, self.v_start.get(), self.v_end.get(), use_cache=False)
+            # tries Yahoo first, then the real-data cache, then a synthetic fallback
+            self.prices, self.source = load_prices(tickers, self.v_start.get(), self.v_end.get())
             self.v_status.set(f"Loaded {self.prices.shape[1]} stocks, {len(self.prices)} days.\n{self.source}")
             self.show_fig("Market Data", plot_trends(self.prices))
+            if self.source.startswith("SYNTHETIC"):
+                messagebox.showwarning(
+                    "Data is NOT real",
+                    "Yahoo Finance could not be reached and no usable cache was found, "
+                    "so the app generated RANDOM sample data. The numbers are not real.\n\n"
+                    "Fix: connect to the internet and update yfinance:\n"
+                    "    python -m pip install -U yfinance\n"
+                    "then press 'Load from Yahoo Finance' again.")
         except Exception as e:
             messagebox.showerror("Data error", str(e))
         finally:
@@ -356,10 +367,13 @@ class App(tk.Tk):
             self.show_fig("Allocations", plot_allocations(out["results"], tickers))
             self.show_fig("Risk-Return", plot_risk_return(out["fronts"], out["results"], out["mu"], out["Sigma"], tickers))
             self.show_fig("Performance", plot_performance(self.prices, out["results"]))
-            self.txt_results.delete("1.0", "end")
-            self.txt_results.insert("end", results_text(out["results"], tickers, self.source, c, g, cap))
-            self.txt_conv.delete("1.0", "end")
-            self.txt_conv.insert("end", full_report(out["mu"], out["Sigma"], g, c, cap, tickers))
+            # the two text tabs are read-only: unlock, fill, lock again
+            for box, text in ((self.txt_results, results_text(out["results"], tickers, self.source, c, g, cap)),
+                              (self.txt_conv, full_report(out["mu"], out["Sigma"], g, c, cap, tickers))):
+                box.config(state="normal")
+                box.delete("1.0", "end")
+                box.insert("end", text)
+                box.config(state="disabled")
             self.nb.select(self.tab["Risk-Return"])
             self.v_status.set("Done. Check each tab.")
         except Exception as e:
