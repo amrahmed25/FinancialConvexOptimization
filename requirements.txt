@@ -1,0 +1,7 @@
+numpy
+pandas
+scipy
+matplotlib
+cvxpy
+yfinance
+# Tkinter ships with Python (on Linux: sudo apt install python3-tk)
