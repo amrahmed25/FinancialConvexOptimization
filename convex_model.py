@@ -1,19 +1,14 @@
-"""
-FILE 2/6 - convex_model.py
-==========================
-Task 2: "Set up a financial model" with CVXPY  (the ORIGINAL CONVEX case).
-
-Markowitz mean-variance portfolio:
-
-    minimize     gamma * w' Sigma w  -  mu' w        (risk  -  return)
-    subject to   sum(w) = 1                           (fully invested)
-                 w >= 0                               (no short selling)
-                 w <= max_weight                      (position cap)
-
-Used by: convexity_analysis.py, nonconvex_model.py, restored_model.py, gui_app.py
-"""
 import numpy as np
-import cvxpy as cp
+from importlib import import_module
+
+try:
+    cp = import_module("cvxpy")
+except ModuleNotFoundError as exc:
+    if exc.name == "cvxpy":
+        raise ImportError(
+            "CVXPY is required; install it in the active Python environment with `pip install cvxpy`."
+        ) from exc
+    raise
 
 
 def portfolio_stats(w, mu, Sigma):
